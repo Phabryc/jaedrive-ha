@@ -3,7 +3,7 @@
     "step": {
       "reauth_confirm": {
         "title": "Ricollega JaeDrive",
-        "description": "Il collegamento a JaeDrive è stato revocato o non è più valido. Continua per autorizzare di nuovo Home Assistant sul sito JaeDrive."
+        "description": "Il collegamento a JaeDrive è stato revocato, non è più valido o serve un permesso nuovo. Continua per autorizzare di nuovo Home Assistant sul sito JaeDrive."
       }
     },
     "progress": {
@@ -186,6 +186,27 @@
     "subscription_expired": {
       "title": "Abbonamento JaeDrive scaduto",
       "description": "L'abbonamento cloud JaeDrive non è attivo, quindi Home Assistant non riceve i dati dell'auto. Il collegamento resta: rinnova l'abbonamento e i dati tornano da soli."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Casa in auto",
+        "description": "Scegli le entità che l'app JaeDrive può mostrare in auto, come tasti del Deck e azioni delle automazioni (al massimo {max}). Luci, interruttori, ventilatori e aiutanti si accendono e spengono; script, scene e pulsanti si eseguono; tapparelle, serrature, allarmi e sensori si vedono soltanto. Per aprire garage o cancello dall'auto, esponi uno script.",
+        "data": {
+          "exposed_entities": "Entità in auto"
+        }
+      },
+      "permission": {
+        "title": "Casa in auto",
+        "description": "Scegli le entità che l'app JaeDrive può mostrare in auto (al massimo {max}). Questo collegamento è stato autorizzato prima che esistesse \"casa in auto\": dopo il salvataggio Home Assistant ti chiede di autorizzarlo di nuovo sul sito JaeDrive, con il permesso nuovo.",
+        "data": {
+          "exposed_entities": "Entità in auto"
+        }
+      }
+    },
+    "error": {
+      "too_many": "Al massimo {max} entità."
     }
   }
 }

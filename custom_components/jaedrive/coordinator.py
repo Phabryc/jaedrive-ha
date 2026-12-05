@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -24,6 +24,9 @@ from .const import (
     STREAM_BACKOFF_MAX,
     STREAM_BACKOFF_MIN,
 )
+
+if TYPE_CHECKING:
+    from .home import HomeLink
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +49,8 @@ class JaeDriveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=FALLBACK_INTERVAL)
         self.api = api
         self._stream_task: asyncio.Task | None = None
+        # Home in the car (home.py), set by async_setup_entry.
+        self.home: HomeLink | None = None
 
     @property
     def subscription_active(self) -> bool:
@@ -128,6 +133,9 @@ class JaeDriveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return
             except JaeDriveError as err:
                 _LOGGER.debug("JaeDrive stream interrupted: %s", err)
+            # On reconnection the cloud says again whether a car is listening.
+            if self.home:
+                self.home.set_watching(False)
             delay = backoff + random.uniform(0, backoff / 2)
             backoff = min(backoff * 2, STREAM_BACKOFF_MAX)
             await asyncio.sleep(delay)
@@ -155,6 +163,14 @@ class JaeDriveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elif event == "vehicle_removed":
             data = self._merge()
             data["vehicles"] = {k: v for k, v in data["vehicles"].items() if k != payload.get("vehicleId")}
+        elif event == "home_watch":
+            if self.home:
+                self.home.set_watching(bool(payload.get("active")))
+            return False
+        elif event == "command":
+            if self.home:
+                self.home.handle_command(payload)
+            return False
         elif event == "trip_ended":
             async_dispatcher_send(
                 self.hass,

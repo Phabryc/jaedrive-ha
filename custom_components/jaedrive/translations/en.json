@@ -3,7 +3,7 @@
     "step": {
       "reauth_confirm": {
         "title": "Reconnect JaeDrive",
-        "description": "The JaeDrive link was revoked or is no longer valid. Continue to authorize Home Assistant again on the JaeDrive website."
+        "description": "The JaeDrive link was revoked, is no longer valid or needs a new permission. Continue to authorize Home Assistant again on the JaeDrive website."
       }
     },
     "progress": {
@@ -186,6 +186,27 @@
     "subscription_expired": {
       "title": "JaeDrive subscription expired",
       "description": "Your JaeDrive cloud subscription is not active, so Home Assistant receives no car data. The connection stays in place: renew the subscription and the data comes back by itself."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Home in the car",
+        "description": "Pick the entities the JaeDrive app may show in the car, as Deck buttons and automation actions (at most {max}). Lights, switches, fans and helpers can be turned on and off; scripts, scenes and buttons can be run; covers, locks, alarms and sensors are shown only. To open a garage or a gate from the car, expose a script.",
+        "data": {
+          "exposed_entities": "Entities in the car"
+        }
+      },
+      "permission": {
+        "title": "Home in the car",
+        "description": "Pick the entities the JaeDrive app may show in the car (at most {max}). This connection was authorized before \"home in the car\" existed: after saving, Home Assistant asks you to authorize it again on the JaeDrive website, with the new permission.",
+        "data": {
+          "exposed_entities": "Entities in the car"
+        }
+      }
+    },
+    "error": {
+      "too_many": "At most {max} entities."
     }
   }
 }

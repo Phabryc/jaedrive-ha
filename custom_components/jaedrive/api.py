@@ -1,4 +1,4 @@
-"""JaeDrive cloud client: guided link, state and SSE stream (read only)."""
+"""JaeDrive cloud client: guided link, car state, SSE stream and home entities for the car."""
 
 from __future__ import annotations
 
@@ -18,6 +18,10 @@ class JaeDriveError(Exception):
 
 class JaeDriveAuthError(JaeDriveError):
     """Invalid or revoked token (401): a new link is needed."""
+
+
+class JaeDriveScopeMissing(JaeDriveError):
+    """The token was authorized without "home in the car" (403 SCOPE_MISSING): reauth needed."""
 
 
 class JaeDriveSubscriptionExpired(JaeDriveError):
@@ -77,6 +81,48 @@ class JaeDriveApi:
     async def get_subscription(self) -> dict[str, Any]:
         """Subscription state: answers even when the subscription has expired."""
         return await self._get_json("/api/ha/v1/subscription")
+
+    async def put_entities(self, entities: list[dict[str, Any]]) -> dict[str, Any]:
+        """Whole exposed list with current states: replaces the previous one in the cloud."""
+        return await self._send("PUT", "/api/ha/v1/entities", {"entities": entities})
+
+    async def patch_entities(self, entities: list[dict[str, Any]]) -> dict[str, Any]:
+        """State changes of exposed entities."""
+        return await self._send("PATCH", "/api/ha/v1/entities", {"entities": entities})
+
+    async def command_result(self, command_id: str, ok: bool, error: str | None = None) -> None:
+        """Outcome of a command received on the stream."""
+        body: dict[str, Any] = {"ok": ok}
+        if error:
+            body["error"] = error[:200]
+        await self._send("POST", f"/api/ha/v1/commands/{command_id}/result", body)
+
+    async def _send(self, method: str, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        try:
+            async with self._session.request(
+                method,
+                f"{self._base_url}{path}",
+                headers=self._headers,
+                json=body,
+                timeout=aiohttp.ClientTimeout(total=20),
+            ) as resp:
+                if resp.status == 401:
+                    raise JaeDriveAuthError("token rejected")
+                if resp.status == 402:
+                    data = await resp.json(content_type=None)
+                    raise JaeDriveSubscriptionExpired(data.get("subscription") or {})
+                if resp.status == 403:
+                    data = await resp.json(content_type=None)
+                    if data.get("error") == "SCOPE_MISSING":
+                        raise JaeDriveScopeMissing("home:link not granted")
+                    raise JaeDriveError(f"{path}: HTTP 403 {data.get('error')}")
+                if resp.status == 204:
+                    return {}
+                if resp.status != 200:
+                    raise JaeDriveError(f"{path}: HTTP {resp.status}")
+                return await resp.json()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise JaeDriveError(str(err)) from err
 
     async def _get_json(self, path: str) -> dict[str, Any]:
         try:

@@ -1,4 +1,4 @@
-"""JaeDrive integration: car data from the JaeDrive cloud, read only."""
+"""JaeDrive integration: car data from the JaeDrive cloud, and home entities in the car."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from homeassistant.loader import async_get_integration
 from .api import JaeDriveApi
 from .const import CONF_BASE_URL, CONF_TOKEN, DEFAULT_BASE_URL, DOMAIN, FRONTEND_URL
 from .coordinator import JaeDriveConfigEntry, JaeDriveCoordinator
+from .home import HomeLink
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -58,8 +59,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: JaeDriveConfigEntry) -> 
     entry.runtime_data = coordinator
     _migrate_entity_ids(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    home = HomeLink(hass, entry, api)
+    coordinator.home = home
+    entry.async_on_unload(home.async_stop)
+    await home.async_start()
+    # Exposed entities changed in the options. The listener also fires when the sensors store the
+    # applied distance unit in the entry data: HomeLink ignores anything but a new list.
+    entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
     coordinator.start_stream()
     return True
+
+
+async def _async_entry_updated(hass: HomeAssistant, entry: JaeDriveConfigEntry) -> None:
+    if home := entry.runtime_data.home:
+        await home.async_options_updated()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: JaeDriveConfigEntry) -> bool:

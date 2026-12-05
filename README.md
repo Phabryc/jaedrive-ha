@@ -8,7 +8,9 @@ Brings the data of your car recorded by [JaeDrive](https://jaedrive.com) into Ho
 odometer, service, battery, fuel, ranges, last parking spot, last trip, Trip A/B and statistics of
 the last 30 days. Updates are pushed by the cloud: no ports to open at home.
 
-**Read only**: the car cannot be controlled from Home Assistant.
+**Read only for the car**: the car cannot be controlled from Home Assistant. The other way round
+works: with **Home in the car** (below) the entities you choose become buttons and automation
+actions in the JaeDrive car app.
 
 **Requirements**
 - Home Assistant 2026.11 or later.
@@ -96,6 +98,34 @@ km or miles. A unit you pick by hand in the entity settings stays until the prof
 Odometer, battery, service date and "data updated" are always there (empty until the car sends
 them), fuel and range on every car except EVs. Other entities the car has no data for are not
 created.
+
+## Home in the car
+
+The entities you choose show up in the JaeDrive app in the car, with their current state: Deck
+buttons (a "Garage light" button that shows whether it is on) and automation actions (open the gate
+when you get home). Nothing is exposed until you pick it.
+
+1. **Settings → Devices & services → JaeDrive → Configure** (the gear).
+2. Pick up to 50 entities and save.
+3. A link authorized before version 0.5.0 lacks the new permission: Home Assistant asks you to
+   authorize it again (**Reconfigure**), with "Home in the car" ticked on the JaeDrive page.
+
+| Domain | In the car |
+|---|---|
+| `light`, `switch`, `input_boolean`, `fan` | on / off |
+| `script`, `scene`, `button`, `input_button` | run |
+| `sensor`, `binary_sensor` | value shown on the button |
+| `cover`, `lock`, `alarm_control_panel` | state only, never controlled |
+
+Garages, gates, locks and alarms cannot be operated directly from the car: write a script in Home
+Assistant (with whatever checks you want) and expose the script.
+
+What leaves Home Assistant: entity id, name, domain, device class, state, unit and last change, no
+other attribute. States are sent only while a car is listening (the app connects only with the
+car on and an exposed entity in use), at most one every 5 seconds per entity. Commands come down the
+same connection Home Assistant already keeps open with the cloud: no ports to open, and the Home
+Assistant address and tokens never leave the house. If the house is not reachable, the car greys the
+buttons out and refuses the command at once; it is never queued.
 
 ## Publishing (notes for maintainers)
 

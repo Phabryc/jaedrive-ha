@@ -8,11 +8,26 @@ import logging
 import time
 from typing import Any
 
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
+import voluptuous as vol
+
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
 from .api import JaeDriveError, link_poll, link_start
-from .const import CONF_ACCOUNT_ID, CONF_BASE_URL, CONF_SCOPES, CONF_TOKEN, DEFAULT_BASE_URL, DOMAIN
+from .const import (
+    CONF_ACCOUNT_ID,
+    CONF_BASE_URL,
+    CONF_EXPOSED,
+    CONF_SCOPES,
+    CONF_TOKEN,
+    DEFAULT_BASE_URL,
+    DOMAIN,
+    EXPOSABLE_DOMAINS,
+    MAX_EXPOSED,
+    SCOPE_HOME,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,6 +39,11 @@ class JaeDriveConfigFlow(ConfigFlow, domain=DOMAIN):
     """Device flow (same scheme as the car pairing): no token to copy."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return JaeDriveOptionsFlow()
 
     def __init__(self) -> None:
         self._link: dict[str, Any] | None = None
@@ -105,3 +125,40 @@ class JaeDriveConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_update_reload_and_abort(self._get_reauth_entry(), data_updates=data)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title="JaeDrive", data=data)
+
+
+class JaeDriveOptionsFlow(OptionsFlow):
+    """Home in the car: which entities the JaeDrive car app may show and use."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        # A token authorized before "home in the car" needs the new permission: same form, with a
+        # description that says so; the integration asks for it (reauth) once the options are saved.
+        if SCOPE_HOME not in self.config_entry.data.get(CONF_SCOPES, []):
+            return await self.async_step_permission(user_input)
+        return self._step("init", user_input)
+
+    async def async_step_permission(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self._step("permission", user_input)
+
+    def _step(self, step_id: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            exposed = list(dict.fromkeys(user_input.get(CONF_EXPOSED, [])))
+            if len(exposed) > MAX_EXPOSED:
+                errors[CONF_EXPOSED] = "too_many"
+            else:
+                return self.async_create_entry(data={**self.config_entry.options, CONF_EXPOSED: exposed})
+        current = (user_input or self.config_entry.options).get(CONF_EXPOSED, [])
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_EXPOSED, default=current): EntitySelector(
+                    EntitySelectorConfig(domain=list(EXPOSABLE_DOMAINS), multiple=True)
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"max": str(MAX_EXPOSED)},
+        )

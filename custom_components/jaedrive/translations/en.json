@@ -47,6 +47,18 @@
       "parked_at": {
         "name": "Parked since"
       },
+      "last_trip_cost": {
+        "name": "Last trip cost"
+      },
+      "trip_a_cost": {
+        "name": "Trip A cost"
+      },
+      "trip_b_cost": {
+        "name": "Trip B cost"
+      },
+      "cost_30d": {
+        "name": "Cost in the last 30 days"
+      },
       "last_trip_distance": {
         "name": "Last trip distance"
       },

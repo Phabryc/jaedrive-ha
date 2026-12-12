@@ -78,8 +78,11 @@ One device per car, plus a "JaeDrive" device for the subscription.
 | Last trip, plug-in only: electric/hybrid km, kWh, kWh/100 km, battery at start/end, peak power and regeneration, recovered energy | |
 | Running Trip A and Trip B: distance, consumption, fuel, since (+ electric km and kWh on plug-ins) | the manual counter not reset yet; its label is in the `label` attribute |
 | Distance, consumption, electric share of the last 30 days | |
+| Last trip, running Trip A/B, and last 30 days cost | Fuel and electricity costs in the currency saved by JaeDrive. Trip sensors include unit prices when available. The 30-day total counts automatic trips and reports partial coverage. |
 | Trip (`event`) | `trip_ended` at the end of every trip, for automations |
 | Cloud subscription, subscription expiry | diagnostic |
+
+Costs use the vehicle data and prices already synced to JaeDrive Cloud. If the car goes offline, Home Assistant receives new costs after the next sync. A cost without enough price data is shown as unknown.
 
 Entity ids are fixed and the same in every Home Assistant language: `sensor.jaedrive_<key>`
 (e.g. `sensor.jaedrive_odometer`, `device_tracker.jaedrive_park`, `event.jaedrive_trip`) and

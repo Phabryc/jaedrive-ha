@@ -38,6 +38,9 @@ const STRINGS = {
     avg_speed: "Avg speed",
     consumption: "Consumption",
     fuel_used: "Fuel used",
+    cost: "Cost",
+    cost_partial: "Partial cost",
+    cost_estimated: "Estimated cost",
     electric: "Electric",
     hybrid: "Hybrid",
     energy: "Energy",
@@ -80,6 +83,9 @@ const STRINGS = {
     avg_speed: "Vel. media",
     consumption: "Consumo",
     fuel_used: "Carburante",
+    cost: "Costo",
+    cost_partial: "Costo parziale",
+    cost_estimated: "Costo stimato",
     electric: "Elettrico",
     hybrid: "Ibrido",
     energy: "Energia",
@@ -180,6 +186,13 @@ const text = (hass, id) => {
   const p = parts(hass, id);
   return p ? `${p.value}${p.unit ? ` ${p.unit}` : ""}` : null;
 };
+
+function costLabel(hass, id) {
+  const cost = stateObj(hass, id)?.attributes;
+  if (cost?.partial) return t(hass, "cost_partial");
+  if (cost?.estimated_price) return t(hass, "cost_estimated");
+  return t(hass, "cost");
+}
 
 function relative(hass, iso) {
   const d = iso ? new Date(iso) : null;
@@ -459,7 +472,11 @@ class JaeDriveLastTripCard extends JaeDriveCard {
       hass,
       e.last_trip_consumption,
       t(hass, "consumption"),
-    )}${stat(hass, e.last_trip_fuel_used, t(hass, "fuel_used"))}</div>`;
+    )}${stat(hass, e.last_trip_fuel_used, t(hass, "fuel_used"))}${stat(
+      hass,
+      e.last_trip_cost,
+      costLabel(hass, e.last_trip_cost),
+    )}</div>`;
 
     const evShare = num(hass, e.last_trip_ev_share);
     if (evShare != null) html += `<div class="section">${evBar(hass, evShare)}</div>`;
@@ -531,6 +548,7 @@ class JaeDriveTripsCard extends JaeDriveCard {
       <div class="big click" data-entity="${dist}">${esc(p.value)}<small>${esc(p.unit)}</small></div>
       ${line("consumption", t(hass, "consumption"))}${line("fuel_used", t(hass, "fuel_used"))}
       ${line("ev_distance", t(hass, "electric"))}${line("energy", t(hass, "energy"))}
+      ${line("cost", costLabel(hass, e[`trip_${s}_cost`]))}
       ${
         since
           ? `<div class="line click" data-entity="${e[`trip_${s}_since`]}"><span class="muted">${t(
@@ -562,7 +580,7 @@ class JaeDriveStatsCard extends JaeDriveCard {
       e.electric_consumption_30d,
       unitOf(hass, e.electric_consumption_30d) || t(hass, "electric_consumption"),
       { unit: false },
-    )}</div>`;
+    )}${stat(hass, e.cost_30d, costLabel(hass, e.cost_30d))}</div>`;
     const ev = num(hass, e.ev_share_30d);
     if (ev != null) html += `<div class="divider"></div><div class="label" style="margin-bottom:6px">${t(hass, "ev_share")}</div>${evBar(hass, ev)}`;
     return html;

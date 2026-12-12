@@ -34,7 +34,8 @@ from .entity import JaeDriveAccountEntity, JaeDriveVehicleEntity, track_vehicles
 PARALLEL_UPDATES = 0
 
 # Consumption as in the app and on the website, from the units of the JaeDrive profile
-# (coordinator.units). Miles use the imperial gallon, as the app does.
+# (coordinator.units). Miles use the imperial gallon, as the app does. The unit is the
+# consumption unit of the profile ("fuel"), which by default follows the distance.
 KM_TO_MI = 0.621371
 L_PER_IMPERIAL_GALLON = 4.54609
 FUEL_UNITS = {
@@ -56,7 +57,7 @@ def fuel_consumption(km_per_liter: Any, units: dict[str, str]) -> float | None:
     """The cloud gives km/l; convert it to the unit of the profile."""
     if not isinstance(km_per_liter, (int, float)) or km_per_liter <= 0:
         return None
-    miles = units["distance"] == "mi"
+    miles = units["fuel"] == "mi"
     if units["consumption"] == "l100":
         per_100_km = 100 / km_per_liter
         return round(per_100_km / (KM_TO_MI * L_PER_IMPERIAL_GALLON) if miles else per_100_km, 2)
@@ -67,7 +68,7 @@ def electric_consumption(kwh_per_100_km: Any, units: dict[str, str]) -> float | 
     """The cloud gives kWh/100 km; with miles it becomes kWh/100 mi."""
     if not isinstance(kwh_per_100_km, (int, float)):
         return None
-    return round(kwh_per_100_km / KM_TO_MI if units["distance"] == "mi" else kwh_per_100_km, 2)
+    return round(kwh_per_100_km / KM_TO_MI if units["fuel"] == "mi" else kwh_per_100_km, 2)
 
 
 def _ts(value: Any) -> datetime | None:
@@ -119,6 +120,7 @@ class JaeDriveSensorDescription(SensorEntityDescription):
     attrs_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     # "fuel" (value_fn gives km/l) or "electric" (kWh/100 km): value and unit follow the profile.
     consumption: str | None = None
+    cost_source: str | None = None
 
 
 def _trip_attrs(v: dict[str, Any]) -> dict[str, Any]:
@@ -371,7 +373,50 @@ def _slot_sensors(slot: str) -> tuple[JaeDriveSensorDescription, ...]:
     )
 
 
-ALL_VEHICLE_SENSORS = VEHICLE_SENSORS + LAST_TRIP_SENSORS + _slot_sensors("a") + _slot_sensors("b")
+def _cost(v: dict[str, Any], source: str) -> dict[str, Any]:
+    return (v.get(source) or {}).get("cost") or {}
+
+
+_COST_ATTRIBUTES = {
+    "currency": "currency",
+    "fuel_cost": "fuel",
+    "electricity_cost": "elec",
+    "price_per_liter": "priceFuel",
+    "price_per_kwh": "priceKwh",
+    "charging_loss_factor": "kwhFactor",
+    "estimated_price": "estimated",
+    "partial": "partial",
+    "missing_fuel_price": "missingFuel",
+    "missing_electricity_price": "missingKwh",
+    "covered_trips": "tripCount",
+    "excluded_trips": "excludedTrips",
+}
+
+
+def _cost_attrs(v: dict[str, Any], source: str) -> dict[str, Any]:
+    cost = _cost(v, source)
+    return {attr: cost[key] for attr, key in _COST_ATTRIBUTES.items() if cost.get(key) is not None}
+
+
+def _cost_sensor(key: str, source: str) -> JaeDriveSensorDescription:
+    return _d(
+        key,
+        lambda v: _cost(v, source).get("total"),
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=2,
+        attrs_fn=lambda v: _cost_attrs(v, source),
+        cost_source=source,
+    )
+
+
+COST_SENSORS = (
+    _cost_sensor("last_trip_cost", "lastTrip"),
+    _cost_sensor("trip_a_cost", "tripA"),
+    _cost_sensor("trip_b_cost", "tripB"),
+    _cost_sensor("cost_30d", "stats30d"),
+)
+
+ALL_VEHICLE_SENSORS = VEHICLE_SENSORS + LAST_TRIP_SENSORS + _slot_sensors("a") + _slot_sensors("b") + COST_SENSORS
 
 
 async def async_setup_entry(
@@ -440,12 +485,14 @@ class JaeDriveVehicleSensor(JaeDriveVehicleEntity, SensorEntity):
 
     @property
     def native_unit_of_measurement(self) -> str | None:
+        if self.entity_description.cost_source:
+            return _cost(self.vehicle, self.entity_description.cost_source).get("currency")
         units = self.coordinator.units
         kind = self.entity_description.consumption
         if kind == "fuel":
-            return FUEL_UNITS[(units["distance"], units["consumption"])]
+            return FUEL_UNITS[(units["fuel"], units["consumption"])]
         if kind == "electric":
-            return ELECTRIC_UNITS[units["distance"]]
+            return ELECTRIC_UNITS[units["fuel"]]
         return self.entity_description.native_unit_of_measurement
 
     @property

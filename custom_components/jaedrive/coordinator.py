@@ -37,7 +37,8 @@ class JaeDriveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Data: {"subscription": {...}, "units": {...} | None, "vehicles": {id: car}}.
 
     "units" are the display units of the JaeDrive profile, shared with the car app and the
-    website: {"distance": "km" | "mi", "consumption": "ratio" | "l100"}; None = not known yet.
+    website: {"distance": "km" | "mi", "consumption": "ratio" | "l100", "fuel": "auto" | "km" | "mi"};
+    None = not known yet.
 
     With an expired subscription the cars stay as in the last known state (entities become
     "unavailable", they do not disappear) and only the subscription is updated.
@@ -58,11 +59,18 @@ class JaeDriveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def units(self) -> dict[str, str]:
-        """Profile units; without them, km and L/100 km as before."""
+        """Profile units; without them, km and L/100 km as before.
+
+        "fuel" is the unit consumption is shown in, already resolved to "km" or "mi": the profile
+        may set it apart from the distance (miles with L/100 km), "auto" follows the distance.
+        """
         units = (self.data or {}).get("units") or {}
+        distance = "mi" if units.get("distance") == "mi" else "km"
+        fuel = units.get("fuel")
         return {
-            "distance": "mi" if units.get("distance") == "mi" else "km",
+            "distance": distance,
             "consumption": "ratio" if units.get("consumption") == "ratio" else "l100",
+            "fuel": fuel if fuel in ("km", "mi") else distance,
         }
 
     def _merge(

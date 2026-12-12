@@ -140,6 +140,40 @@ async def test_last_trip_details_and_manual_trips(hass: HomeAssistant, config_en
     assert hass.states.get("sensor.jaedrive_trip_b_distance").state == "unknown"
 
 
+async def test_cost_sensors_update_after_first_synced_prices(hass: HomeAssistant, config_entry, mock_api, stream, vehicle) -> None:
+    await _setup(hass, config_entry)
+    assert hass.states.get("sensor.jaedrive_last_trip_cost").state == "unknown"
+
+    trip_cost = {
+        "total": 5.2, "currency": "EUR", "fuel": 4, "elec": 1.2,
+        "priceFuel": 2, "priceKwh": 0.3, "estimated": "kwh", "partial": False,
+    }
+    vehicle["lastTrip"] = {**vehicle["lastTrip"], "cost": trip_cost}
+    vehicle["tripA"] = {**vehicle["tripA"], "cost": {**trip_cost, "total": 12}}
+    vehicle["stats30d"] = {**vehicle["stats30d"], "cost": {
+        "total": 50, "currency": "EUR", "partial": True, "excludedTrips": 2,
+    }}
+    stream.push("vehicle", {"vehicle": vehicle})
+    await hass.async_block_till_done()
+
+    last = hass.states.get("sensor.jaedrive_last_trip_cost")
+    assert float(last.state) == 5.2
+    assert last.attributes["unit_of_measurement"] == "EUR"
+    assert last.attributes["electricity_cost"] == 1.2
+    assert last.attributes["price_per_kwh"] == 0.3
+    assert last.attributes["estimated_price"] == "kwh"
+    assert float(hass.states.get("sensor.jaedrive_trip_a_cost").state) == 12
+    assert hass.states.get("sensor.jaedrive_trip_b_cost").state == "unknown"
+    month = hass.states.get("sensor.jaedrive_cost_30d")
+    assert float(month.state) == 50
+    assert month.attributes["partial"] is True
+    assert month.attributes["excluded_trips"] == 2
+
+    stream.push("vehicle", {"vehicle": {**vehicle, "tripA": None}})
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.jaedrive_trip_a_cost").state == "unknown"
+
+
 async def test_units_from_profile(hass: HomeAssistant, config_entry, mock_api, stream, vehicle) -> None:
     """Consumption and distance units follow the JaeDrive profile."""
     await _setup(hass, config_entry)
@@ -171,6 +205,17 @@ async def test_units_from_profile(hass: HomeAssistant, config_entry, mock_api, s
     stream.push("state", {"subscription": SUBSCRIPTION, "units": {"distance": "km", "consumption": "l100"}, "vehicles": [vehicle]})
     await hass.async_block_till_done()
     assert hass.states.get("sensor.jaedrive_odometer").attributes["unit_of_measurement"] == "km"
+    consumption = hass.states.get("sensor.jaedrive_last_trip_consumption")
+    assert float(consumption.state) == 5.13
+    assert consumption.attributes["unit_of_measurement"] == "L/100 km"
+
+    # Miles for distances, but consumption fixed to litres (fuel unit of the profile).
+    stream.push(
+        "state",
+        {"subscription": SUBSCRIPTION, "units": {"distance": "mi", "consumption": "l100", "fuel": "km"}, "vehicles": [vehicle]},
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.jaedrive_odometer").attributes["unit_of_measurement"] == "mi"
     consumption = hass.states.get("sensor.jaedrive_last_trip_consumption")
     assert float(consumption.state) == 5.13
     assert consumption.attributes["unit_of_measurement"] == "L/100 km"

@@ -65,6 +65,7 @@ const STRINGS = {
     live_empty: "Waiting for a position from JaeDrive.",
     live_permission: "Reconfigure JaeDrive and allow live location to use this card.",
     live_map_error: "The map could not be loaded.",
+    live_tiles_unavailable: "Map background unavailable",
     no_car: "No JaeDrive car found. Add the JaeDrive integration first.",
     km_per_day: "Distance per day",
     pick_car: "Car (empty = first one)",
@@ -116,6 +117,7 @@ const STRINGS = {
     live_empty: "In attesa di una posizione da JaeDrive.",
     live_permission: "Riconfigura JaeDrive e autorizza la posizione in diretta per usare questa scheda.",
     live_map_error: "Impossibile caricare la mappa.",
+    live_tiles_unavailable: "Sfondo cartografico non disponibile",
     no_car: "Nessuna auto JaeDrive trovata. Aggiungi prima l'integrazione JaeDrive.",
     km_per_day: "Distanza al giorno",
     pick_car: "Auto (vuoto = la prima)",
@@ -681,8 +683,10 @@ class JaeDriveParkingCard extends JaeDriveCard {
 
 class JaeDriveLiveCard extends JaeDriveCard {
   static styles = `
-    .map { min-height: 240px; aspect-ratio: 16 / 10; }
+    .map { position: relative; min-height: 240px; aspect-ratio: 16 / 10; }
     .map-canvas { width: 100%; height: 100%; }
+    .map-status { position: absolute; z-index: 1001; top: 8px; right: 8px; padding: 4px 8px;
+      background: var(--card-background-color, white); border-radius: 6px; }
   `;
 
   watched(car) {
@@ -731,8 +735,8 @@ class JaeDriveLiveCard extends JaeDriveCard {
     try {
       const { LiveRouteMap } = await import(asset("live-map.js"));
       if (!this.isConnected || this.shadowRoot.querySelector(".map") !== holder) return;
-      this._routeMap ??= new LiveRouteMap();
-      this._routeMap.render(holder, position.points, position.gap);
+      this._routeMap ??= new LiveRouteMap((path, options) => this._hass.fetchWithAuth(path, options));
+      this._routeMap.render(holder, position.points, position.gap, t(hass, "live_tiles_unavailable"));
     } catch {
       holder.textContent = t(hass, "live_map_error");
     }

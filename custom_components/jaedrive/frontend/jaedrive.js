@@ -681,9 +681,47 @@ class JaeDriveParkingCard extends JaeDriveCard {
 
 // ---------------------------------------------------------------- live tracking card
 
+// The route is drawn by Home Assistant's own map element, the one inside its map card: same
+// style, theme and controls as the parking card. It is internal to the frontend, so when it
+// does not show up in time the card falls back to the bundled Leaflet map.
+const HA_MAP_TIMEOUT = 5000;
+// Width, height and tail tip of ha-map's entity marker at its default 48px size.
+const MARKER = [48, 70, 65];
+let haMapLoading;
+
+function haMapReady(entity) {
+  if (customElements.get("ha-map")) return Promise.resolve(true);
+  haMapLoading ??= (async () => {
+    // The map card's module is what defines ha-map: creating one loads it.
+    const helpers = await window.loadCardHelpers?.();
+    helpers?.createCardElement({ type: "map", entities: [entity] });
+    return Promise.race([
+      customElements.whenDefined("ha-map").then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), HA_MAP_TIMEOUT)),
+    ]);
+  })().catch(() => false);
+  return haMapLoading.then((ok) => ok || Boolean(customElements.get("ha-map")));
+}
+
+// One path per stretch without gaps longer than maxGap, as ha-map wants them.
+function routePaths(points, maxGap, name) {
+  const paths = [];
+  let path;
+  for (const [i, p] of points.entries()) {
+    if (!path || p.t - points[i - 1].t > maxGap) paths.push((path = { name, fullDatetime: true, points: [] }));
+    path.points.push({ point: [p.lat, p.lon], timestamp: new Date(p.t) });
+  }
+  return paths;
+}
+
 class JaeDriveLiveCard extends JaeDriveCard {
   static styles = `
-    .map { position: relative; min-height: 240px; aspect-ratio: 16 / 10; }
+    ha-card { padding: 0; }
+    .top { padding: 16px 16px 0; }
+    .head { margin-bottom: 12px; }
+    .msg { padding: 0 16px 16px; }
+    .map { position: relative; min-height: 240px; aspect-ratio: 16 / 10; overflow: hidden; }
+    .map > ha-map { position: absolute; inset: 0; width: 100%; height: 100%; }
     .map-canvas { width: 100%; height: 100%; }
     .map-status { position: absolute; z-index: 1001; top: 8px; right: 8px; padding: 4px 8px;
       background: var(--card-background-color, white); border-radius: 6px; }
@@ -701,7 +739,7 @@ class JaeDriveLiveCard extends JaeDriveCard {
     const last = points.at(-1);
     const parkedAt = Date.parse(park?.parked_at);
     if (Number.isFinite(parkedAt) && Number.isFinite(park?.latitude) && Number.isFinite(park?.longitude) && (!last || parkedAt > last.t)) {
-      return { points: [{ lat: park.latitude, lon: park.longitude, t: parkedAt }], label: "parked" };
+      return { points: [{ lat: park.latitude, lon: park.longitude, t: parkedAt }], label: "parked", park: e.park };
     }
     if (!last) return null;
     const gap = Math.max(15, (live.intervalSec || 10) * 2.5) * 1000;
@@ -715,10 +753,37 @@ class JaeDriveLiveCard extends JaeDriveCard {
     const position = entity && this.position(hass, car);
     const at = position?.points.at(-1).t;
     const right = position ? `${t(hass, position.label)}<br>${esc(new Date(at).toLocaleString(lang(hass)))}` : "";
-    const title = head(hass, { title: t(hass, "live_tracking"), sub: car.name, right, icon: "mdi:map-marker-path" });
-    if (!entity) return `${title}<div class="muted">${t(hass, "live_permission")}</div>`;
-    if (!position) return `${title}<div class="muted">${t(hass, "live_empty")}</div>`;
+    const title = `<div class="top">${head(hass, { title: t(hass, "live_tracking"), sub: car.name, right, icon: "mdi:map-marker-path" })}</div>`;
+    if (!entity) return `${title}<div class="msg muted">${t(hass, "live_permission")}</div>`;
+    if (!position) return `${title}<div class="msg muted">${t(hass, "live_empty")}</div>`;
     return `${title}<div class="map" aria-label="${esc(t(hass, "live_tracking"))}"></div>`;
+  }
+
+  // The last fix wears the car's parking marker, the same one ha-map draws for entities. It is
+  // passed as a fixed (not draggable) location because the live position is not an entity.
+  liveMarker(car, last) {
+    const park = car.entities.park;
+    if (!this._haMarker || this._haMarker.entityId !== (park || car.entities.live_tracking)) {
+      this._haMarker = document.createElement("ha-entity-marker");
+      this._haMarker.entityId = park || car.entities.live_tracking;
+      this._haMarker.showIcon = Boolean(park);
+      this._haMarker.entityName = car.name.split(" ").map((w) => w[0]).join("").slice(0, 3);
+      this._haMarker.floating = true;
+      this._haMarker.style.cssText = `width:${MARKER[0]}px;height:${MARKER[1]}px`;
+      // Fixed locations are centred on their point, entity markers point at it with their tail:
+      // a box twice as tall as the tail's tip puts the tip on the point.
+      this._haMarkerBox = document.createElement("div");
+      this._haMarkerBox.style.cssText = "pointer-events:none";
+      this._haMarkerBox.append(this._haMarker);
+    }
+    return {
+      id: "jaedrive-live",
+      location: [last.lat, last.lon],
+      element: this._haMarkerBox,
+      elementSize: [MARKER[0], MARKER[2] * 2],
+      title: car.name,
+      locationEditable: false,
+    };
   }
 
   async afterRender(hass, car) {
@@ -732,9 +797,29 @@ class JaeDriveLiveCard extends JaeDriveCard {
         this._update();
       }, Math.max(0, position.expires - Date.now()));
     }
+    const current = () => this.isConnected && this.shadowRoot.querySelector(".map") === holder;
     try {
+      if (!this._routeMap && (await haMapReady(car.entities.live_tracking))) {
+        if (!current()) return;
+        this._haMap ??= document.createElement("ha-map");
+        this._haMap.themeMode = "auto";
+        this._haMap.zoom = 16;
+        if (this._haMap.parentNode !== holder) holder.replaceChildren(this._haMap);
+        // Parked: the car marker, as on the parking card. Moving: the route, ending at the last fix.
+        // autoFit follows only entities, so the route is framed by hand, once per new route.
+        this._haMap.autoFit = Boolean(position.park);
+        this._haMap.entities = position.park ? [{ entity_id: position.park, label_mode: "icon" }] : [];
+        this._haMap.paths = position.park ? [] : routePaths(position.points, position.gap, car.name);
+        this._haMap.editableLocations = position.park ? [] : [this.liveMarker(car, position.points.at(-1))];
+        const signature = JSON.stringify([position.park, position.points.at(0), position.points.at(-1), position.points.length]);
+        if (!position.park && signature !== this._haMapFit) {
+          this._haMap.fitBounds(position.points.map((p) => [p.lat, p.lon]), { zoom: 16, pad: 0, padding: { top: MARKER[2] + 8, right: 32, bottom: 24, left: 32 } });
+        }
+        this._haMapFit = signature;
+        return;
+      }
       const { LiveRouteMap } = await import(asset("live-map.js"));
-      if (!this.isConnected || this.shadowRoot.querySelector(".map") !== holder) return;
+      if (!current()) return;
       this._routeMap ??= new LiveRouteMap((path, options) => this._hass.fetchWithAuth(path, options));
       this._routeMap.render(holder, position.points, position.gap, t(hass, "live_tiles_unavailable"));
     } catch {
@@ -747,6 +832,10 @@ class JaeDriveLiveCard extends JaeDriveCard {
     clearTimeout(this._liveTimer);
     this._routeMap?.remove();
     this._routeMap = null;
+    this._haMap = null;
+    this._haMarker = null;
+    this._haMarkerBox = null;
+    this._haMapFit = null;
     this._sig = null;
   }
 

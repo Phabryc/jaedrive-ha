@@ -71,6 +71,8 @@ Enable Live Tracking in the JaeDrive app. For an existing link, open **Settings 
 JaeDrive → Reconfigure** and tick **Live vehicle location and recent route** on the JaeDrive website.
 The JaeDrive dashboard adds the card automatically once live location is shared.
 
+The route is drawn on Home Assistant's own map, with the same style, theme and controls as the parking
+card; if that map cannot be loaded, the card falls back to a simpler built-in map.
 The card shows when the last fix was taken, even if the car has gone offline. If you also shared parking
 location, a more recent parking fix takes precedence. Home Assistant Recorder excludes the live coordinates.
 

@@ -24,8 +24,8 @@ actions in the JaeDrive car app.
    repository (until JaeDrive is in the catalog, GitHub has to be linked).
 2. Install **JaeDrive** and restart Home Assistant.
 3. **Settings → Devices & services → Add integration → JaeDrive**.
-4. Open the link that appears, sign in to JaeDrive and press **Authorize**. You can choose whether
-   to share the parking location too. The Home Assistant window completes by itself.
+4. Open the link that appears, sign in to JaeDrive and press **Authorize**. Parking location and live
+   location have separate permissions. The Home Assistant window completes by itself.
 
 To unlink: JaeDrive website → Settings → Home Assistant → **Unlink**.
 
@@ -47,9 +47,10 @@ The cards are in the card picker of every dashboard (search "JaeDrive"), nothing
 |---|---|
 | `custom:jaedrive-car-card` | battery, fuel and ranges, odometer, service, last update, subscription warning |
 | `custom:jaedrive-last-trip-card` | route, distance, duration, average speed, consumption, fuel, electric share; on plug-ins also kWh, battery, peak power and regeneration |
-| `custom:jaedrive-trips-card` | Trip A and Trip B side by side |
+| `custom:jaedrive-trips-card` | Trip A and Trip B side by side, with their custom names if set |
 | `custom:jaedrive-stats-card` | distance, trips, consumption and electric share of the last 30 days |
 | `custom:jaedrive-parking-card` | address, parked since and map (with the location permission) |
+| `custom:jaedrive-live-card` | current or last reported position, fix time and recent route (with the live location permission) |
 
 Every card takes an optional `device_id` to pick the car; without it, the first car is used:
 
@@ -64,6 +65,15 @@ English). Tap a value to open its history.
 A dashboard made only of built-in cards, to copy and change by hand, is in
 [`dashboards/jaedrive.yaml`](dashboards/jaedrive.yaml).
 
+### Live tracking
+
+Enable Live Tracking in the JaeDrive app. For an existing link, open **Settings → Devices & services →
+JaeDrive → Reconfigure** and tick **Live vehicle location and recent route** on the JaeDrive website.
+The JaeDrive dashboard adds the card automatically once live location is shared.
+
+The card shows when the last fix was taken, even if the car has gone offline. If you also shared parking
+location, a more recent parking fix takes precedence. Home Assistant Recorder excludes the live coordinates.
+
 ## Entities
 
 One device per car, plus a "JaeDrive" device for the subscription.
@@ -74,6 +84,7 @@ One device per car, plus a "JaeDrive" device for the subscription.
 | Distance to service, service date | |
 | Battery, fuel level, ranges | if the car exposes them |
 | Parking (`device_tracker`), parked since | only with the location permission |
+| Latest live fix (`sensor`) | recent route in the `points` attribute, only with the live location permission |
 | Last trip: start, destination, end time, distance, consumption, fuel, average speed, duration, electric share | as the trip detail cards on the website |
 | Last trip, plug-in only: electric/hybrid km, kWh, kWh/100 km, battery at start/end, peak power and regeneration, recovered energy | |
 | Running Trip A and Trip B: distance, consumption, fuel, since (+ electric km and kWh on plug-ins) | the manual counter not reset yet; its label is in the `label` attribute |

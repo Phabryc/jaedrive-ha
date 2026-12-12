@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
@@ -36,6 +36,7 @@ async def test_entities_created(hass: HomeAssistant, config_entry, mock_api) -> 
     assert hass.states.get("binary_sensor.jaedrive_subscription_problem").state == "off"
     # A value this car does not have: no entity.
     assert hass.states.get("sensor.jaedrive_ev_range") is None
+    assert hass.states.get("sensor.jaedrive_live_tracking") is None
 
 
 async def test_stream_updates(hass: HomeAssistant, config_entry, mock_api, stream, vehicle) -> None:
@@ -138,6 +139,30 @@ async def test_last_trip_details_and_manual_trips(hass: HomeAssistant, config_en
     assert float(hass.states.get("sensor.jaedrive_trip_a_consumption").state) == 5.08
     # Trip B reset or never started: it exists but has no value.
     assert hass.states.get("sensor.jaedrive_trip_b_distance").state == "unknown"
+
+
+async def test_live_position_and_custom_labels_update(hass: HomeAssistant, config_entry, mock_api, stream, vehicle) -> None:
+    vehicle.update(live=None, tripLabels={"a": "Lavoro", "b": "Spesa"})
+    await _setup(hass, config_entry)
+    live_id = "sensor.jaedrive_live_tracking"
+    assert hass.states.get(live_id).state == STATE_UNKNOWN
+    assert hass.states.get("sensor.jaedrive_trip_a_distance").attributes["label"] == "Lavoro"
+    assert hass.states.get("sensor.jaedrive_trip_b_distance").attributes["label"] == "Spesa"
+
+    points = [{"t": 1797080000000, "lat": 45.46, "lon": 9.19}]
+    stream.push("live", {"vehicleId": VEHICLE_ID, "live": {"running": True, "intervalSec": 2, "points": points}})
+    await hass.async_block_till_done()
+    live = hass.states.get(live_id)
+    assert live.state != STATE_UNKNOWN
+    assert live.attributes["points"] == points
+
+    stream.push("vehicle", {"vehicle": {k: v for k, v in vehicle.items() if k != "live"}})
+    await hass.async_block_till_done()
+    assert hass.states.get(live_id).attributes["points"] == points
+
+    stream.push("state", {"subscription": SUBSCRIPTION, "vehicles": [{**vehicle, "live": None}]})
+    await hass.async_block_till_done()
+    assert hass.states.get(live_id).state == STATE_UNKNOWN
 
 
 async def test_cost_sensors_update_after_first_synced_prices(hass: HomeAssistant, config_entry, mock_api, stream, vehicle) -> None:

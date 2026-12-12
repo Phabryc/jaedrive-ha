@@ -167,10 +167,20 @@ class JaeDriveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elif event == "vehicle" and isinstance(payload.get("vehicle"), dict):
             data = self._merge()
             vehicle = payload["vehicle"]
+            previous = data["vehicles"].get(vehicle["id"], {})
+            if "live" in previous and "live" not in vehicle:
+                vehicle = {**vehicle, "live": previous["live"]}
             data["vehicles"] = {**data["vehicles"], vehicle["id"]: vehicle}
         elif event == "vehicle_removed":
             data = self._merge()
             data["vehicles"] = {k: v for k, v in data["vehicles"].items() if k != payload.get("vehicleId")}
+        elif event == "live":
+            data = self._merge()
+            vehicle_id = payload.get("vehicleId")
+            vehicle = data["vehicles"].get(vehicle_id)
+            if not vehicle or "live" not in vehicle or "live" not in payload:
+                return False
+            data["vehicles"] = {**data["vehicles"], vehicle_id: {**vehicle, "live": payload["live"]}}
         elif event == "home_watch":
             if self.home:
                 self.home.set_watching(bool(payload.get("active")))

@@ -1,6 +1,10 @@
 {
   "config": {
     "step": {
+      "reconfigure": {
+        "title": "Aggiorna i permessi di JaeDrive",
+        "description": "Continua sul sito JaeDrive per scegliere quali dati condividere con Home Assistant."
+      },
       "reauth_confirm": {
         "title": "Ricollega JaeDrive",
         "description": "Il collegamento a JaeDrive è stato revocato, non è più valido o serve un permesso nuovo. Continua per autorizzare di nuovo Home Assistant sul sito JaeDrive."
@@ -10,6 +14,7 @@
       "wait_for_approval": "Apri [questo link]({url}) ed entra in JaeDrive, poi premi **Autorizza**. Se ti chiede un codice, è **{code}**. Questa finestra prosegue da sola appena hai autorizzato."
     },
     "abort": {
+      "reconfigure_successful": "Permessi di JaeDrive aggiornati.",
       "already_configured": "Questo account JaeDrive è già collegato.",
       "cannot_connect": "Il cloud JaeDrive non risponde. Riprova più tardi.",
       "denied": "La richiesta è stata rifiutata sul sito JaeDrive.",
@@ -20,6 +25,9 @@
   },
   "entity": {
     "sensor": {
+      "live_tracking": {
+        "name": "Tracciamento in diretta"
+      },
       "odometer": {
         "name": "Contachilometri"
       },

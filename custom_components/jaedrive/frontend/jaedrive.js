@@ -59,6 +59,12 @@ const STRINGS = {
     parking: "Parking",
     parked: "Parked",
     no_location: "Parking location not shared with Home Assistant.",
+    live_tracking: "Live tracking",
+    live_now: "Live",
+    live_last: "Last position received",
+    live_empty: "Waiting for a position from JaeDrive.",
+    live_permission: "Reconfigure JaeDrive and allow live location to use this card.",
+    live_map_error: "The map could not be loaded.",
     no_car: "No JaeDrive car found. Add the JaeDrive integration first.",
     km_per_day: "Distance per day",
     pick_car: "Car (empty = first one)",
@@ -104,6 +110,12 @@ const STRINGS = {
     parking: "Parcheggio",
     parked: "Parcheggiata",
     no_location: "Posizione del parcheggio non condivisa con Home Assistant.",
+    live_tracking: "Tracciamento in diretta",
+    live_now: "In diretta",
+    live_last: "Ultima posizione ricevuta",
+    live_empty: "In attesa di una posizione da JaeDrive.",
+    live_permission: "Riconfigura JaeDrive e autorizza la posizione in diretta per usare questa scheda.",
+    live_map_error: "Impossibile caricare la mappa.",
     no_car: "Nessuna auto JaeDrive trovata. Aggiungi prima l'integrazione JaeDrive.",
     km_per_day: "Distanza al giorno",
     pick_car: "Auto (vuoto = la prima)",
@@ -531,9 +543,9 @@ class JaeDriveTripsCard extends JaeDriveCard {
 
   _slot(hass, e, s) {
     const dist = e[`trip_${s}_distance`];
-    const label = hass.states[dist]?.attributes?.label || `Trip ${s.toUpperCase()}`;
+    const label = hass.states[dist]?.attributes?.label?.trim() || `Trip ${s.toUpperCase()}`;
     const p = parts(hass, dist);
-    const top = `<div class="slot"><div class="badge">${s.toUpperCase()}</div><div class="name">${esc(label)}</div></div>`;
+    const top = `<div class="slot"><div class="badge">${s.toUpperCase()}</div><div class="name" title="${esc(label)}">${esc(label)}</div></div>`;
     if (!p) return `<div class="col">${top}<div class="muted">${t(hass, "not_running")}</div></div>`;
     const since = stateObj(hass, e[`trip_${s}_since`])?.state;
     const line = (key, label) => {
@@ -665,6 +677,80 @@ class JaeDriveParkingCard extends JaeDriveCard {
   }
 }
 
+// ---------------------------------------------------------------- live tracking card
+
+class JaeDriveLiveCard extends JaeDriveCard {
+  static styles = `
+    .map { min-height: 240px; aspect-ratio: 16 / 10; }
+    .map-canvas { width: 100%; height: 100%; }
+  `;
+
+  watched(car) {
+    return [car.entities.live_tracking, car.entities.park];
+  }
+
+  position(hass, car) {
+    const e = car.entities;
+    const live = stateObj(hass, e.live_tracking)?.attributes;
+    const park = stateObj(hass, e.park)?.attributes;
+    const points = live?.points || [];
+    const last = points.at(-1);
+    const parkedAt = Date.parse(park?.parked_at);
+    if (Number.isFinite(parkedAt) && Number.isFinite(park?.latitude) && Number.isFinite(park?.longitude) && (!last || parkedAt > last.t)) {
+      return { points: [{ lat: park.latitude, lon: park.longitude, t: parkedAt }], label: "parked" };
+    }
+    if (!last) return null;
+    const gap = Math.max(15, (live.intervalSec || 10) * 2.5) * 1000;
+    const now = Date.now();
+    const expires = live.running && last.t <= now + 5000 && now < last.t + gap ? last.t + gap : null;
+    return { points, gap, expires, label: expires ? "live_now" : "live_last" };
+  }
+
+  renderCar(hass, car) {
+    const entity = car.entities.live_tracking;
+    const position = entity && this.position(hass, car);
+    const at = position?.points.at(-1).t;
+    const right = position ? `${t(hass, position.label)}<br>${esc(new Date(at).toLocaleString(lang(hass)))}` : "";
+    const title = head(hass, { title: t(hass, "live_tracking"), sub: car.name, right, icon: "mdi:map-marker-path" });
+    if (!entity) return `${title}<div class="muted">${t(hass, "live_permission")}</div>`;
+    if (!position) return `${title}<div class="muted">${t(hass, "live_empty")}</div>`;
+    return `${title}<div class="map" aria-label="${esc(t(hass, "live_tracking"))}"></div>`;
+  }
+
+  async afterRender(hass, car) {
+    clearTimeout(this._liveTimer);
+    const holder = this.shadowRoot.querySelector(".map");
+    if (!holder) return;
+    const position = this.position(hass, car);
+    if (position.expires) {
+      this._liveTimer = setTimeout(() => {
+        this._sig = null;
+        this._update();
+      }, Math.max(0, position.expires - Date.now()));
+    }
+    try {
+      const { LiveRouteMap } = await import(asset("live-map.js"));
+      if (!this.isConnected || this.shadowRoot.querySelector(".map") !== holder) return;
+      this._routeMap ??= new LiveRouteMap();
+      this._routeMap.render(holder, position.points, position.gap);
+    } catch {
+      holder.textContent = t(hass, "live_map_error");
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._liveTimer);
+    this._routeMap?.remove();
+    this._routeMap = null;
+    this._sig = null;
+  }
+
+  getCardSize() {
+    return 6;
+  }
+}
+
 // ---------------------------------------------------------------- dashboard strategy
 
 class JaeDriveDashboardStrategy extends HTMLElement {
@@ -702,7 +788,7 @@ class JaeDriveDashboardStrategy extends HTMLElement {
           type: "sections",
           max_columns: 3,
           sections: [
-            { type: "grid", cards: [card("car"), ...(car.entities.park ? [card("parking")] : [])] },
+            { type: "grid", cards: [card("car"), ...(car.entities.live_tracking ? [card("live")] : []), ...(car.entities.park ? [card("parking")] : [])] },
             { type: "grid", cards: [card("last-trip"), card("trips")] },
             { type: "grid", cards: [card("stats"), ...graph] },
           ],
@@ -720,6 +806,7 @@ const CARDS = [
   ["jaedrive-trips-card", JaeDriveTripsCard, "JaeDrive Trip A / B", "The two manual trip counters."],
   ["jaedrive-stats-card", JaeDriveStatsCard, "JaeDrive last 30 days", "Distance, trips and consumption of the last 30 days."],
   ["jaedrive-parking-card", JaeDriveParkingCard, "JaeDrive parking", "Where the car is parked, on a map."],
+  ["jaedrive-live-card", JaeDriveLiveCard, "JaeDrive live tracking", "Live position and the recent route, with the time of the last fix."],
 ];
 
 window.customCards = window.customCards || [];

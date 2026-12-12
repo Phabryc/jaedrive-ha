@@ -9,7 +9,7 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.jaedrive.const import CONF_ACCOUNT_ID, CONF_TOKEN, DOMAIN
+from custom_components.jaedrive.const import CONF_ACCOUNT_ID, CONF_SCOPES, CONF_TOKEN, DOMAIN
 
 from .conftest import ACCOUNT_ID
 
@@ -35,7 +35,7 @@ def no_setup():
         yield
 
 
-async def _run_flow(hass: HomeAssistant, poll_results: list[dict], entry=None):
+async def _run_flow(hass: HomeAssistant, poll_results: list[dict], entry=None, *, reconfigure=False):
     with (
         patch("custom_components.jaedrive.config_flow.link_start", return_value=START),
         patch("custom_components.jaedrive.config_flow.link_poll", side_effect=poll_results),
@@ -43,7 +43,12 @@ async def _run_flow(hass: HomeAssistant, poll_results: list[dict], entry=None):
         if entry is None:
             result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
         else:
-            result = await entry.start_reauth_flow(hass)
+            if reconfigure:
+                result = await hass.config_entries.flow.async_init(
+                    DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+                )
+            else:
+                result = await entry.start_reauth_flow(hass)
             assert result["type"] is FlowResultType.FORM
             result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
         assert result["type"] is FlowResultType.SHOW_PROGRESS
@@ -89,3 +94,15 @@ async def test_reauth_wrong_account(hass: HomeAssistant, config_entry) -> None:
     result = await _run_flow(hass, [{"status": "approved", "token": "jdh_x", "accountId": "other"}], entry=config_entry)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "wrong_account"
+
+
+async def test_reconfigure_grants_live_scope(hass: HomeAssistant, config_entry) -> None:
+    config_entry.add_to_hass(hass)
+    scopes = ["vehicles:read", "location:read", "live:read"]
+    result = await _run_flow(
+        hass, [{"status": "approved", "token": "jdh_new", "scopes": scopes, "accountId": ACCOUNT_ID}],
+        entry=config_entry, reconfigure=True,
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data[CONF_SCOPES] == scopes

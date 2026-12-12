@@ -91,6 +91,10 @@ def _slot(v: dict[str, Any], slot: str, key: str) -> Any:
     return (v.get(f"trip{slot.upper()}") or {}).get(key)
 
 
+def _slot_label(v: dict[str, Any], slot: str) -> str | None:
+    return (v.get("tripLabels") or {}).get(slot) or _slot(v, slot, "label")
+
+
 def _plugin(v: dict[str, Any]) -> bool:
     return (v.get("powertrain") or "").startswith(("SHS_P", "BEV"))
 
@@ -358,7 +362,7 @@ LAST_TRIP_SENSORS: tuple[JaeDriveSensorDescription, ...] = (
 def _slot_sensors(slot: str) -> tuple[JaeDriveSensorDescription, ...]:
     """Running Trip A/B (the manual counter not reset yet). Always present, as in the app."""
     return (
-        _d(f"trip_{slot}_distance", lambda v: _slot(v, slot, "km"), attrs_fn=lambda v: {"label": _slot(v, slot, "label")}, **KM),
+        _d(f"trip_{slot}_distance", lambda v: _slot(v, slot, "km"), attrs_fn=lambda v: {"label": _slot_label(v, slot)}, **KM),
         _d(f"trip_{slot}_fuel_used", lambda v: _slot(v, slot, "liters"), **LITERS),
         _d(
             f"trip_{slot}_consumption",
@@ -426,12 +430,15 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
 
-    def build(vehicle_id: str, vehicle: dict[str, Any]) -> list[JaeDriveVehicleSensor]:
-        return [
+    def build(vehicle_id: str, vehicle: dict[str, Any]) -> list[SensorEntity]:
+        sensors: list[SensorEntity] = [
             JaeDriveVehicleSensor(coordinator, vehicle_id, d)
             for d in ALL_VEHICLE_SENSORS
             if (d.exists_fn(vehicle) if d.exists_fn else d.value_fn(vehicle) is not None)
         ]
+        if "live" in vehicle:
+            sensors.append(JaeDriveLiveSensor(coordinator, vehicle_id, "live_tracking"))
+        return sensors
 
     entry.async_on_unload(track_vehicles(coordinator, async_add_entities, build))
     async_add_entities([JaeDriveSubscriptionExpirySensor(coordinator)])
@@ -507,6 +514,24 @@ class JaeDriveVehicleSensor(JaeDriveVehicleEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         fn = self.entity_description.attrs_fn
         return fn(self.vehicle) if fn else None
+
+
+class JaeDriveLiveSensor(JaeDriveVehicleEntity, SensorEntity):
+    """Last GPS fix and bounded route for the dashboard's live card."""
+
+    _platform_domain = "sensor"
+    _attr_translation_key = "live_tracking"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _unrecorded_attributes = frozenset({"points"})
+
+    @property
+    def native_value(self) -> datetime | None:
+        points = (self.vehicle.get("live") or {}).get("points") or []
+        return dt_util.utc_from_timestamp(points[-1]["t"] / 1000) if points else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self.vehicle.get("live") or {}
 
 
 class JaeDriveSubscriptionExpirySensor(JaeDriveAccountEntity, SensorEntity):

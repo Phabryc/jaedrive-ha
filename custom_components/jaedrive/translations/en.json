@@ -1,6 +1,10 @@
 {
   "config": {
     "step": {
+      "reconfigure": {
+        "title": "Update JaeDrive permissions",
+        "description": "Continue to review which data you share with Home Assistant on the JaeDrive website."
+      },
       "reauth_confirm": {
         "title": "Reconnect JaeDrive",
         "description": "The JaeDrive link was revoked, is no longer valid or needs a new permission. Continue to authorize Home Assistant again on the JaeDrive website."
@@ -10,6 +14,7 @@
       "wait_for_approval": "Open [this link]({url}) and sign in to JaeDrive, then press **Allow**. If you are asked for a code, it is **{code}**. This window continues on its own once you have authorized."
     },
     "abort": {
+      "reconfigure_successful": "JaeDrive permissions updated.",
       "already_configured": "This JaeDrive account is already connected.",
       "cannot_connect": "Cannot reach the JaeDrive cloud. Try again later.",
       "denied": "The request was denied on the JaeDrive website.",
@@ -20,6 +25,9 @@
   },
   "entity": {
     "sensor": {
+      "live_tracking": {
+        "name": "Live tracking"
+      },
       "odometer": {
         "name": "Odometer"
       },

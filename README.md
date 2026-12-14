@@ -4,6 +4,8 @@
 
 # JaeDrive for Home Assistant
 
+[English setup and usage guide](docs/guide.md) · [Guida in italiano](docs/guida-it.md)
+
 Brings the data of your car recorded by [JaeDrive](https://jaedrive.com) into Home Assistant:
 odometer, service, battery, fuel, ranges, last parking spot, last trip, Trip A/B and statistics of
 the last 30 days. Updates are pushed by the cloud: no ports to open at home.
@@ -20,14 +22,16 @@ actions in the JaeDrive car app.
 
 ## Installation
 
-1. In Home Assistant: **Settings → Marketplace → Add from link** and paste the address of this
-   repository (until JaeDrive is in the catalog, GitHub has to be linked).
+1. In Home Assistant, go to **Settings → Marketplace** and search for **JaeDrive**. If it is
+   missing, use **Add from link** with `https://github.com/Phabryc/jaedrive-ha` and connect GitHub
+   if prompted.
 2. Install **JaeDrive** and restart Home Assistant.
 3. **Settings → Devices & services → Add integration → JaeDrive**.
-4. Open the link that appears, sign in to JaeDrive and press **Authorize**. Parking location and live
+4. Open the link that appears, sign in to JaeDrive and select **Allow**. Parking location and live
    location have separate permissions. The Home Assistant window completes by itself.
 
-To unlink: JaeDrive website → Settings → Home Assistant → **Unlink**.
+To disconnect, open [Settings → Integrations](https://jaedrive.com/settings/integrations) on
+the JaeDrive website and select **Disconnect** next to the instance.
 
 ## Dashboard
 

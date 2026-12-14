@@ -36,13 +36,21 @@ Per cambiare i permessi apri **Impostazioni → Dispositivi e servizi → JaeDri
 
 Per modificare il layout, apri la dashboard, premi la matita, poi **⋮ → Prendi il controllo**. I valori delle entità continuano ad aggiornarsi, mentre il layout diventa manuale. Puoi creare una seconda dashboard JaeDrive per riavere il layout automatico. [Gestire le dashboard in Home Assistant](https://www.home-assistant.io/dashboards/dashboards/).
 
+![Dashboard JaeDrive in Home Assistant con stato dell’auto, parcheggio, viaggi e statistiche](images/dashboard.jpg)
+
+*Dashboard generata automaticamente in un’istanza di prova con dati dimostrativi.*
+
 ### Dashboard con sole card native
 
 Crea una dashboard vuota, aprila e vai su **Modifica dashboard → ⋮ → Editor di configurazione grezza**. Incolla il contenuto di [`dashboards/jaedrive.yaml`](../dashboards/jaedrive.yaml). Sostituisci gli ID con quelli della tua auto e rimuovi le entità assenti. Per un’auto elettrica, ad esempio, togli i riferimenti al carburante anche dai grafici. Se hai scelto di non condividere il parcheggio, rimuovi la sezione **Parking**.
 
 ## Aggiungere le singole card
 
-Apri una dashboard modificabile, premi la matita, scegli **Aggiungi scheda** e cerca **JaeDrive**. Le card vengono caricate dall’integrazione. Il selettore della card permette di scegliere l’auto. Se lasci il campo vuoto, viene usata la prima auto disponibile.
+Apri una dashboard modificabile, premi la matita, scegli **Aggiungi scheda** e cerca **JaeDrive**. Le card vengono caricate dall’integrazione. Nell’editor grafico puoi scegliere il **Veicolo** e impostare il **Titolo della scheda**. L’anteprima si aggiorna mentre modifichi i campi. Se li lasci vuoti, la scheda usa il primo veicolo disponibile e il titolo predefinito.
+
+![Editor della card Ultimo viaggio con i campi Veicolo e Titolo e l’anteprima](images/card-editor.jpg)
+
+*Editor della card Ultimo viaggio con un veicolo dimostrativo selezionato.*
 
 | Tipo YAML | Cosa mostra |
 |---|---|
@@ -57,9 +65,12 @@ Per aggiungere una singola card da YAML, seleziona **Manuale** nel selettore del
 
 ```yaml
 type: custom:jaedrive-last-trip-card
+title: Ultimo tragitto casa-lavoro
 ```
 
 Per più auto scegli il dispositivo nell’editor visivo. Se lavori in YAML, copia il valore `device_id` che l’editor genera per quel dispositivo.
+
+Il campo facoltativo per il titolo è disponibile da JaeDrive 0.7.3. [Licenza e avvisi](../README.md#license-and-notices).
 
 ## Usare i dati e le automazioni
 

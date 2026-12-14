@@ -13,7 +13,8 @@
 
 const ASSET_QUERY = new URL(import.meta.url).search;
 const asset = (name) => new URL(name, import.meta.url).pathname + ASSET_QUERY;
-const DOCS = "https://github.com/Phabryc/jaedrive-ha";
+const DOCS = "https://github.com/Phabryc/jaedrive-ha/blob/main/docs/guide.md#add-individual-cards";
+const PROJECT_URL = "https://github.com/Phabryc/jaedrive-ha";
 const ACCENT = "#03a3ee";
 
 // ---------------------------------------------------------------- strings
@@ -68,7 +69,10 @@ const STRINGS = {
     live_tiles_unavailable: "Map background unavailable",
     no_car: "No JaeDrive car found. Add the JaeDrive integration first.",
     km_per_day: "Distance per day",
-    pick_car: "Car (empty = first one)",
+    pick_car: "Vehicle",
+    pick_car_help: "Leave empty to use the first available vehicle.",
+    card_title: "Card title",
+    card_title_help: "Leave empty to use the default title.",
     unknown_place: "Unknown place",
   },
   it: {
@@ -120,7 +124,10 @@ const STRINGS = {
     live_tiles_unavailable: "Sfondo cartografico non disponibile",
     no_car: "Nessuna auto JaeDrive trovata. Aggiungi prima l'integrazione JaeDrive.",
     km_per_day: "Distanza al giorno",
-    pick_car: "Auto (vuoto = la prima)",
+    pick_car: "Veicolo",
+    pick_car_help: "Lascia vuoto per usare il primo veicolo disponibile.",
+    card_title: "Titolo della scheda",
+    card_title_help: "Lascia vuoto per usare il titolo predefinito.",
     unknown_place: "Luogo sconosciuto",
   },
 };
@@ -292,10 +299,16 @@ function evBar(hass, pct) {
 
 class JaeDriveCard extends HTMLElement {
   static getConfigForm() {
+    const label = ({ name }) => (name === "device_id" ? "pick_car" : "card_title");
+    const uiText = (key) => t(document.querySelector("home-assistant")?.hass, key);
     return {
       // Every car has the trip event; the account device has not.
-      schema: [{ name: "device_id", selector: { device: { entity: [{ integration: "jaedrive", domain: "event" }] } } }],
-      computeLabel: () => t(document.querySelector("home-assistant")?.hass, "pick_car"),
+      schema: [
+        { name: "device_id", selector: { device: { entity: [{ integration: "jaedrive", domain: "event" }] } } },
+        { name: "title", selector: { text: {} } },
+      ],
+      computeLabel: (field) => uiText(label(field)),
+      computeHelper: (field) => uiText(`${label(field)}_help`),
     };
   }
 
@@ -336,6 +349,11 @@ class JaeDriveCard extends HTMLElement {
 
   getGridOptions() {
     return { columns: 12, min_columns: 6 };
+  }
+
+  get customTitle() {
+    const title = this._config?.title;
+    return typeof title === "string" ? title.trim() : "";
   }
 
   _update() {
@@ -384,7 +402,8 @@ class JaeDriveCarCard extends JaeDriveCard {
     const right = `<span class="click" data-entity="${e.status_updated || ""}">${t(hass, "updated")}<br>${esc(
       relative(hass, updated) || t(hass, "never"),
     )}</span>`;
-    let html = head(hass, { title: car.name, sub: car.model, right });
+    const sub = this.customTitle ? [car.name, car.model].filter(Boolean).join(" · ") : car.model;
+    let html = head(hass, { title: this.customTitle || car.name, sub, right });
 
     const battery = num(hass, e.battery);
     const r = 40;
@@ -467,7 +486,7 @@ class JaeDriveLastTripCard extends JaeDriveCard {
           shortDate(hass, ended) || "",
         )}</span>`
       : "";
-    let html = head(hass, { title: t(hass, "last_trip"), sub: car.name, right, icon: "mdi:map-marker-path" });
+    let html = head(hass, { title: this.customTitle || t(hass, "last_trip"), sub: car.name, right, icon: "mdi:map-marker-path" });
     if (!stateObj(hass, e.last_trip_distance)) return html + `<div class="muted">${t(hass, "no_trip")}</div>`;
 
     const from = stateObj(hass, e.last_trip_start)?.state || t(hass, "unknown_place");
@@ -539,7 +558,7 @@ class JaeDriveTripsCard extends JaeDriveCard {
   `;
 
   renderCar(hass, car) {
-    const html = head(hass, { title: t(hass, "trips"), sub: car.name, icon: "mdi:counter" });
+    const html = head(hass, { title: this.customTitle || t(hass, "trips"), sub: car.name, icon: "mdi:counter" });
     return html + `<div class="cols">${this._slot(hass, car.entities, "a")}${this._slot(hass, car.entities, "b")}</div>`;
   }
 
@@ -580,7 +599,7 @@ class JaeDriveTripsCard extends JaeDriveCard {
 class JaeDriveStatsCard extends JaeDriveCard {
   renderCar(hass, car) {
     const e = car.entities;
-    let html = head(hass, { title: t(hass, "last_30d"), sub: car.name, icon: "mdi:calendar-month" });
+    let html = head(hass, { title: this.customTitle || t(hass, "last_30d"), sub: car.name, icon: "mdi:calendar-month" });
     const trips = hass.states[e.distance_30d]?.attributes?.trips;
     html += `<div class="stats">${stat(hass, e.distance_30d, t(hass, "distance"))}${
       trips != null
@@ -615,17 +634,18 @@ class JaeDriveParkingCard extends JaeDriveCard {
   renderCar(hass, car) {
     const e = car.entities;
     if (!e.park) {
-      return `<div class="top">${head(hass, { title: t(hass, "parking"), sub: car.name, icon: "mdi:parking" })}</div><div class="empty muted">${t(
+      return `<div class="top">${head(hass, { title: this.customTitle || t(hass, "parking"), sub: car.name, icon: "mdi:parking" })}</div><div class="empty muted">${t(
         hass,
         "no_location",
       )}</div>`;
     }
     const st = hass.states[e.park];
     const at = st?.attributes?.parked_at;
+    const address = st?.attributes?.address;
     const right = at ? `${t(hass, "parked")}<br>${esc(relative(hass, at))}` : "";
     return `<div class="top click" data-entity="${e.park}">${head(hass, {
-      title: st?.attributes?.address || t(hass, "parking"),
-      sub: car.name,
+      title: this.customTitle || address || t(hass, "parking"),
+      sub: this.customTitle && address ? `${address} · ${car.name}` : car.name,
       right,
       icon: "mdi:parking",
     })}</div><div class="map"></div>`;
@@ -753,7 +773,7 @@ class JaeDriveLiveCard extends JaeDriveCard {
     const position = entity && this.position(hass, car);
     const at = position?.points.at(-1).t;
     const right = position ? `${t(hass, position.label)}<br>${esc(new Date(at).toLocaleString(lang(hass)))}` : "";
-    const title = `<div class="top">${head(hass, { title: t(hass, "live_tracking"), sub: car.name, right, icon: "mdi:map-marker-path" })}</div>`;
+    const title = `<div class="top">${head(hass, { title: this.customTitle || t(hass, "live_tracking"), sub: car.name, right, icon: "mdi:map-marker-path" })}</div>`;
     if (!entity) return `${title}<div class="msg muted">${t(hass, "live_permission")}</div>`;
     if (!position) return `${title}<div class="msg muted">${t(hass, "live_empty")}</div>`;
     return `${title}<div class="map" aria-label="${esc(t(hass, "live_tracking"))}"></div>`;
@@ -920,6 +940,6 @@ if (!window.customStrategies.some((s) => s.type === "jaedrive")) {
     strategyType: "dashboard",
     name: "JaeDrive",
     description: "Your car from JaeDrive: status, parking, last trip, Trip A/B and statistics. Updates by itself.",
-    documentationURL: DOCS,
+    documentationURL: PROJECT_URL,
   });
 }

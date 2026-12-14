@@ -4,7 +4,7 @@
 
 # JaeDrive for Home Assistant
 
-[English setup and usage guide](docs/guide.md) · [Guida in italiano](docs/guida-it.md)
+[English setup and usage guide](docs/guide.md) · [Guida in italiano](docs/guida-it.md) · [License and notices](#license-and-notices)
 
 Brings the data of your car recorded by [JaeDrive](https://jaedrive.com) into Home Assistant:
 odometer, service, battery, fuel, ranges, last parking spot, last trip, Trip A/B and statistics of
@@ -56,11 +56,12 @@ The cards are in the card picker of every dashboard (search "JaeDrive"), nothing
 | `custom:jaedrive-parking-card` | address, parked since and map (with the location permission) |
 | `custom:jaedrive-live-card` | current or last reported position, fix time and recent route (with the live location permission) |
 
-Every card takes an optional `device_id` to pick the car; without it, the first car is used:
+All six cards have a visual editor in Home Assistant. Choose a vehicle and, from version 0.7.3, a custom title. Both fields are optional. The equivalent YAML is:
 
 ```yaml
 type: custom:jaedrive-last-trip-card
 device_id: 0123456789abcdef  # optional
+title: Latest commute      # optional
 ```
 
 Texts follow the language of Home Assistant (English and Italian; other languages fall back to
@@ -146,6 +147,16 @@ car on and an exposed entity in use), at most one every 5 seconds per entity. Co
 same connection Home Assistant already keeps open with the cloud: no ports to open, and the Home
 Assistant address and tokens never leave the house. If the house is not reachable, the car greys the
 buttons out and refuses the command at once; it is never queued.
+
+## License and notices
+
+Copyright © 2026 JaeDrive. This integration is available under the [MIT License](LICENSE), which provides the software as-is without warranty.
+
+JaeDrive maintains this independent community integration. References to Home Assistant and vehicle brands identify compatible products. [Home Assistant trademark information](https://contributors.home-assistant.io/brand/name-and-logo/).
+
+Vehicle data reflects the latest sync available to Home Assistant. Review the entities and scripts you expose before using **Home in the car**. [JaeDrive Privacy Policy](https://jaedrive.com/legal/privacy).
+
+The bundled Leaflet library retains its [BSD 2-Clause license and copyright notices](custom_components/jaedrive/frontend/vendor/leaflet.LICENSE). Map data attribution goes to [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## Publishing (notes for maintainers)
 

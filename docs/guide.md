@@ -36,13 +36,21 @@ To change permissions, go to **Settings → Devices & services → JaeDrive → 
 
 To edit the layout, open the dashboard, select the pencil and then **⋮ → Take control**. Entity values still update and the layout becomes manual. Create another JaeDrive dashboard if you want an automatically generated layout again. [Managing dashboards in Home Assistant](https://www.home-assistant.io/dashboards/dashboards/).
 
+![JaeDrive dashboard in Home Assistant with status, parking, trips and statistics](images/dashboard.jpg)
+
+*Automatically generated dashboard in a test instance with sample vehicle data.*
+
 ### Dashboard with built-in cards
 
 Create a blank dashboard, open it and go to **Edit dashboard → ⋮ → Raw configuration editor**. Paste the contents of [`dashboards/jaedrive.yaml`](../dashboards/jaedrive.yaml). Replace the IDs with the ones for your car and remove any missing entities. For example, remove the fuel entries from both tiles and graphs for an electric car. Remove the **Parking** section if you chose to keep parking location private.
 
 ## Add individual cards
 
-Open an editable dashboard, select the pencil, choose **Add card** and search for **JaeDrive**. The integration loads the cards. Pick your car in the card editor. Leaving the selection blank uses the first available car.
+Open an editable dashboard, select the pencil, choose **Add card** and search for **JaeDrive**. The integration loads the cards. In the visual editor, use **Vehicle** to select a car and **Card title** to set a custom heading. The preview updates as you make changes. Leave these fields empty to use the first available vehicle and the default heading.
+
+![Last Trip card editor with vehicle and title fields and a live preview](images/card-editor.jpg)
+
+*The Last Trip card editor in Home Assistant with a sample vehicle selected.*
 
 | YAML type | Shows |
 |---|---|
@@ -57,9 +65,12 @@ To add a single card as YAML, select **Manual** in the card picker and paste, fo
 
 ```yaml
 type: custom:jaedrive-last-trip-card
+title: Latest commute
 ```
 
 For multiple cars, select the vehicle in the visual editor. When working in YAML, use the `device_id` the editor generates for that car.
+
+The optional title field is available starting with JaeDrive 0.7.3. [License and notices](../README.md#license-and-notices).
 
 ## Use entities and automations
 

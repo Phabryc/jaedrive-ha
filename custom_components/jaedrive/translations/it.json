@@ -212,7 +212,7 @@
     "step": {
       "init": {
         "title": "Casa in auto",
-        "description": "Scegli le entità che l'app JaeDrive può mostrare in auto, come tasti del Deck e azioni delle automazioni (al massimo {max}). Luci, interruttori, ventilatori e aiutanti si accendono e spengono; script, scene e pulsanti si eseguono; tapparelle, serrature, allarmi e sensori si vedono soltanto. Per aprire garage o cancello dall'auto, esponi uno script.",
+        "description": "Scegli le entità che l'app JaeDrive può mostrare in auto, come tasti del Deck e azioni delle automazioni (al massimo {max}). Luci, interruttori, ventilatori e aiutanti si accendono e spengono; script, scene e pulsanti si eseguono; tapparelle, garage e cancelli si aprono, chiudono e fermano; serrature, allarmi e sensori si vedono soltanto.",
         "data": {
           "exposed_entities": "Entità in auto"
         }

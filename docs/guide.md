@@ -103,7 +103,7 @@ mode: single
 2. In Home Assistant, go to **Devices & services → JaeDrive → Configure** and select up to 50 entities.
 3. In the JaeDrive car app, select the **Home** category when setting up a Deck button, or choose a Home action in the automation editor.
 
-Lights and switches can be turned on or off. Buttons, scenes and scripts can run. Sensors, covers, locks and alarms show their state. If Home Assistant is unreachable, commands expire immediately.
+Lights and switches can be turned on or off. Buttons, scenes and scripts can run. Covers (garage, gate, shutters) can be opened, closed and stopped. Sensors, locks and alarms show their state. If Home Assistant is unreachable, commands expire immediately.
 
 ## Troubleshooting
 

@@ -212,7 +212,7 @@
     "step": {
       "init": {
         "title": "Home in the car",
-        "description": "Pick the entities the JaeDrive app may show in the car, as Deck buttons and automation actions (at most {max}). Lights, switches, fans and helpers can be turned on and off; scripts, scenes and buttons can be run; covers, locks, alarms and sensors are shown only. To open a garage or a gate from the car, expose a script.",
+        "description": "Pick the entities the JaeDrive app may show in the car, as Deck buttons and automation actions (at most {max}). Lights, switches, fans and helpers can be turned on and off; scripts, scenes and buttons can be run; covers (garage, gate, shutters) can be opened, closed and stopped; locks, alarms and sensors are shown only.",
         "data": {
           "exposed_entities": "Entities in the car"
         }

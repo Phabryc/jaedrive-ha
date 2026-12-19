@@ -135,11 +135,12 @@ when you get home). Nothing is exposed until you pick it.
 |---|---|
 | `light`, `switch`, `input_boolean`, `fan` | on / off |
 | `script`, `scene`, `button`, `input_button` | run |
+| `cover` (garage, gate, shutters) | open / close / stop |
 | `sensor`, `binary_sensor` | value shown on the button |
-| `cover`, `lock`, `alarm_control_panel` | state only, never controlled |
+| `lock`, `alarm_control_panel` | state only, never controlled |
 
-Garages, gates, locks and alarms cannot be operated directly from the car: write a script in Home
-Assistant (with whatever checks you want) and expose the script.
+Locks and alarms cannot be operated from the car. For extra checks (open the gate only if the alarm
+is off), write a script in Home Assistant and expose the script instead of the cover.
 
 What leaves Home Assistant: entity id, name, domain, device class, state, unit and last change, no
 other attribute. States are sent only while a car is listening (the app connects only with the

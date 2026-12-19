@@ -54,9 +54,15 @@ def test_service_table() -> None:
     assert service_for("script.open_gate", "press") == ("script", "turn_on")
     assert service_for("scene.evening", "press") == ("scene", "turn_on")
     assert service_for("input_button.ring", "press") == ("input_button", "press")
-    # Never from the car: covers, locks, alarms, sensors.
-    for eid in ("cover.gate", "lock.door", "alarm_control_panel.home", "sensor.power"):
-        for op in ("turn_on", "turn_off", "toggle", "press", "open"):
+    assert service_for("cover.gate", "open") == ("cover", "open_cover")
+    assert service_for("cover.gate", "close") == ("cover", "close_cover")
+    assert service_for("cover.gate", "stop") == ("cover", "stop_cover")
+    for op in ("turn_on", "turn_off", "toggle", "press"):
+        assert service_for("cover.gate", op) is None
+    assert service_for("light.garage", "open") is None
+    # Never from the car: locks, alarms, sensors.
+    for eid in ("lock.door", "alarm_control_panel.home", "sensor.power"):
+        for op in ("turn_on", "turn_off", "toggle", "press", "open", "close", "stop"):
             assert service_for(eid, op) is None
     assert service_for("light.garage", "press") is None
 
@@ -164,6 +170,7 @@ async def test_throttle_keeps_last_value(hass: HomeAssistant, config_entry, mock
 async def test_command_runs_service_and_reports(hass: HomeAssistant, config_entry, mock_api, stream, home_states) -> None:
     calls = async_mock_service(hass, "light", "toggle")
     script_calls = async_mock_service(hass, "script", "turn_on")
+    cover_calls = async_mock_service(hass, "cover", "open_cover")
     await _setup(hass, _entry(config_entry, SCOPES_HOME, ["light.garage", "script.open_gate", "cover.gate"]))
 
     stream.push("command", {"id": "c1", "entityId": "light.garage", "op": "toggle"})
@@ -176,11 +183,16 @@ async def test_command_runs_service_and_reports(hass: HomeAssistant, config_entr
     assert [c.data["entity_id"] for c in script_calls] == ["script.open_gate"]
     mock_api.command_result.assert_awaited_with("c2", True, None)
 
+    stream.push("command", {"id": "c3", "entityId": "cover.gate", "op": "open"})
+    await hass.async_block_till_done()
+    assert [c.data["entity_id"] for c in cover_calls] == ["cover.gate"]
+    mock_api.command_result.assert_awaited_with("c3", True, None)
+
 
 @pytest.mark.parametrize(
     ("entity_id", "op"),
     [
-        ("cover.gate", "turn_on"),  # exposed, but read only
+        ("cover.gate", "turn_on"),  # exposed, but covers only open, close and stop
         ("light.kitchen", "toggle"),  # not exposed
         ("light.garage", "press"),  # wrong op for the domain
     ],

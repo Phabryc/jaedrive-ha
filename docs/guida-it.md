@@ -103,7 +103,7 @@ mode: single
 2. In Home Assistant apri **Dispositivi e servizi → JaeDrive → Configura** e seleziona fino a 50 entità.
 3. Nell’app JaeDrive apri la categoria **Casa** durante la configurazione di un tasto Deck oppure scegli un’azione Casa nell’editor delle automazioni.
 
-Una luce o un interruttore può essere acceso e spento. Pulsanti, scene e script possono essere eseguiti. Sensori, tapparelle, serrature e allarmi mostrano lo stato. Se Home Assistant è irraggiungibile, i comandi scadono subito.
+Una luce o un interruttore può essere acceso e spento. Pulsanti, scene e script possono essere eseguiti. Tapparelle, garage e cancelli possono essere aperti, chiusi e fermati. Sensori, serrature e allarmi mostrano lo stato. Se Home Assistant è irraggiungibile, i comandi scadono subito.
 
 ## Risolvere i problemi
 

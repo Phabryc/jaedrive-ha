@@ -31,6 +31,8 @@ from .const import (
     HOME_FLUSH_DELAY,
     HOME_MIN_INTERVAL,
     MAX_EXPOSED,
+    COVER_DOMAINS,
+    COVER_SERVICES,
     SCOPE_HOME,
     SWITCH_DOMAINS,
 )
@@ -50,6 +52,8 @@ def service_for(entity_id: str, op: str) -> tuple[str, str] | None:
         return domain, "turn_on"
     if domain in ("button", "input_button") and op == "press":
         return domain, "press"
+    if domain in COVER_DOMAINS and op in COVER_SERVICES:
+        return domain, COVER_SERVICES[op]
     return None
 
 

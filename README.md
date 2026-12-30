@@ -12,7 +12,7 @@ the last 30 days. Updates are pushed by the cloud: no ports to open at home.
 
 **Read only for the car**: the car cannot be controlled from Home Assistant. The other way round
 works: with **Home in the car** (below) the entities you choose become buttons and automation
-actions in the JaeDrive car app.
+actions in the JaeDrive car app, and with **Messages in the car** you can show a text on the car screen.
 
 **Requirements**
 - Home Assistant 2026.11 or later.
@@ -148,6 +148,31 @@ car on and an exposed entity in use), at most one every 5 seconds per entity. Co
 same connection Home Assistant already keeps open with the cloud: no ports to open, and the Home
 Assistant address and tokens never leave the house. If the house is not reachable, the car greys the
 buttons out and refuses the command at once; it is never queued.
+
+## Messages in the car
+
+From version 0.9.0 each car can get a **Message** entity (`notify.jaedrive_message`), to show a text on
+the car screen from an automation:
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.jaedrive_message
+data:
+  title: Home
+  message: "The washing machine is done"
+```
+
+It is text only: nothing on the car can be controlled. It is off until you turn it on in two places:
+
+1. **Settings → Devices & services → JaeDrive → Reconfigure**, ticking **Messages in the car** on the
+   JaeDrive page. The entity appears after this.
+2. In the car app (1.5.0 B8 or later), **Settings → Alerts → Messages from Home Assistant**. There you can also choose to
+   see them only when stationary.
+
+Texts are cut to 160 characters and titles to 40, with at most 5 messages per minute for each car. If the
+car is off or without network, the message waits about 2 minutes and is then discarded, so do not use it for
+anything important. The cloud keeps the text in memory for that time only and never stores it.
 
 ## License and notices
 

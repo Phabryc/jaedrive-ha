@@ -18,6 +18,11 @@
         "default": "mdi:map-marker-path"
       }
     },
+    "notify": {
+      "message": {
+        "default": "mdi:message-text"
+      }
+    },
     "sensor": {
       "odometer": {
         "default": "mdi:counter"

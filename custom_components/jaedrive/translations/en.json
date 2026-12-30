@@ -200,6 +200,11 @@
           }
         }
       }
+    },
+    "notify": {
+      "message": {
+        "name": "Message"
+      }
     }
   },
   "issues": {
@@ -227,6 +232,20 @@
     },
     "error": {
       "too_many": "At most {max} entities."
+    }
+  },
+  "exceptions": {
+    "message_not_allowed": {
+      "message": "Messages in the car are not allowed yet. Open Settings → Devices & services → JaeDrive → Reconfigure and tick Messages in the car on the JaeDrive website."
+    },
+    "message_subscription": {
+      "message": "The JaeDrive Cloud plan is not active: the message was not sent."
+    },
+    "message_too_many": {
+      "message": "Too many messages: this car accepts at most 5 per minute."
+    },
+    "message_failed": {
+      "message": "The message was not sent to the car: {error}"
     }
   }
 }

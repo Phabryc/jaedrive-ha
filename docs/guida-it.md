@@ -25,6 +25,7 @@
 | Posizione dell’ultimo parcheggio | Facoltativo. Aggiunge il rilevatore di posizione e la mappa del parcheggio. |
 | Posizione dell’auto in diretta e tratto recente del percorso | Facoltativo. Alimenta la card Live Tracking quando il tracciamento è attivo anche nell’app. |
 | Casa in auto | Facoltativo. Rende disponibili nel Deck e nelle automazioni JaeDrive le entità che scegli in Home Assistant. |
+| Messaggi in auto | Facoltativo, spento di serie. Permette a Home Assistant di mostrare messaggi di testo sullo schermo dell’auto. |
 
 Per cambiare i permessi apri **Impostazioni → Dispositivi e servizi → JaeDrive → ⋮ → Riconfigura** in Home Assistant e completa nuovamente l’autorizzazione sul sito.
 
@@ -104,6 +105,23 @@ mode: single
 3. Nell’app JaeDrive apri la categoria **Casa** durante la configurazione di un tasto Deck oppure scegli un’azione Casa nell’editor delle automazioni.
 
 Una luce o un interruttore può essere acceso e spento. Pulsanti, scene e script possono essere eseguiti. Tapparelle, garage e cancelli possono essere aperti, chiusi e fermati. Sensori, serrature e allarmi mostrano lo stato. Se Home Assistant è irraggiungibile, i comandi scadono subito.
+
+### Messaggi in auto
+
+1. Concedi il permesso **Messaggi in auto** da **Riconfigura** (è spento di serie). Compare un’entità **Messaggio** per ogni auto.
+2. Nell’app JaeDrive (1.5.0 B8 o successiva) accendi **Impostazioni → Avvisi → Messaggi da Home Assistant**. **Solo da fermo** tiene il messaggio finché l’auto non si ferma.
+3. Manda un testo da un’automazione:
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.jaedrive_message
+data:
+  title: Casa
+  message: "La lavatrice ha finito"
+```
+
+Solo testo, fino a 160 caratteri, al massimo 5 messaggi al minuto per auto. Se l’auto è spenta o senza rete il messaggio viene scartato dopo circa 2 minuti.
 
 ## Risolvere i problemi
 

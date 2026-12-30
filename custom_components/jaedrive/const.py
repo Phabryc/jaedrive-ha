@@ -16,6 +16,8 @@ CONF_SCOPES: Final = "scopes"
 SCOPE_LOCATION: Final = "location:read"
 # Home in the car (phase 2): exposed entities become JaeDrive buttons and automation actions.
 SCOPE_HOME: Final = "home:link"
+# Text messages on the car screen (notify.py).
+SCOPE_NOTIFY: Final = "car:notify"
 CONF_EXPOSED: Final = "exposed_entities"
 MAX_EXPOSED: Final = 50
 

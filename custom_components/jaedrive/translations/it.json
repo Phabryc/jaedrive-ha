@@ -200,6 +200,11 @@
           }
         }
       }
+    },
+    "notify": {
+      "message": {
+        "name": "Messaggio"
+      }
     }
   },
   "issues": {
@@ -227,6 +232,20 @@
     },
     "error": {
       "too_many": "Al massimo {max} entità."
+    }
+  },
+  "exceptions": {
+    "message_not_allowed": {
+      "message": "I messaggi in auto non sono ancora autorizzati. Apri Impostazioni → Dispositivi e servizi → JaeDrive → Riconfigura e spunta Messaggi in auto sul sito JaeDrive."
+    },
+    "message_subscription": {
+      "message": "Il piano JaeDrive Cloud non è attivo: il messaggio non è stato inviato."
+    },
+    "message_too_many": {
+      "message": "Troppi messaggi: quest'auto ne accetta al massimo 5 al minuto."
+    },
+    "message_failed": {
+      "message": "Il messaggio non è stato inviato all'auto: {error}"
     }
   }
 }

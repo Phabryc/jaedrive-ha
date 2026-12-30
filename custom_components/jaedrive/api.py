@@ -21,7 +21,11 @@ class JaeDriveAuthError(JaeDriveError):
 
 
 class JaeDriveScopeMissing(JaeDriveError):
-    """The token was authorized without "home in the car" (403 SCOPE_MISSING): reauth needed."""
+    """The token was authorized without the permission needed (403 SCOPE_MISSING): reauth needed."""
+
+
+class JaeDriveRateLimited(JaeDriveError):
+    """Too many requests (429)."""
 
 
 class JaeDriveSubscriptionExpired(JaeDriveError):
@@ -97,6 +101,14 @@ class JaeDriveApi:
             body["error"] = error[:200]
         await self._send("POST", f"/api/ha/v1/commands/{command_id}/result", body)
 
+    async def send_message(self, vehicle_id: str, message: str, title: str | None = None) -> dict[str, Any]:
+        """Text shown on the car screen; `delivered` tells if the car was listening."""
+        # The cloud shortens the text to what the screen shows; the cut here only keeps it accepted.
+        body: dict[str, Any] = {"vehicleId": vehicle_id, "message": message[:1000]}
+        if title:
+            body["title"] = title[:200]
+        return await self._send("POST", "/api/ha/v1/messages", body)
+
     async def _send(self, method: str, path: str, body: dict[str, Any]) -> dict[str, Any]:
         try:
             async with self._session.request(
@@ -114,8 +126,10 @@ class JaeDriveApi:
                 if resp.status == 403:
                     data = await resp.json(content_type=None)
                     if data.get("error") == "SCOPE_MISSING":
-                        raise JaeDriveScopeMissing("home:link not granted")
+                        raise JaeDriveScopeMissing(f"{path}: permission not granted")
                     raise JaeDriveError(f"{path}: HTTP 403 {data.get('error')}")
+                if resp.status == 429:
+                    raise JaeDriveRateLimited(f"{path}: HTTP 429")
                 if resp.status == 204:
                     return {}
                 if resp.status != 200:

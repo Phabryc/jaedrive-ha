@@ -25,6 +25,7 @@
 | Last parking location | Optional. Adds a device tracker and a parking map. |
 | Live vehicle location and recent route | Optional. Feeds the Live Tracking card when tracking is also enabled in the car app. |
 | Home in the car | Optional. Makes selected Home Assistant entities available as Deck buttons and JaeDrive automation actions. |
+| Messages in the car | Optional, off by default. Lets Home Assistant show text messages on the car screen. |
 
 To change permissions, go to **Settings → Devices & services → JaeDrive → ⋮ → Reconfigure** in Home Assistant, then authorize again on the JaeDrive website.
 
@@ -104,6 +105,23 @@ mode: single
 3. In the JaeDrive car app, select the **Home** category when setting up a Deck button, or choose a Home action in the automation editor.
 
 Lights and switches can be turned on or off. Buttons, scenes and scripts can run. Covers (garage, gate, shutters) can be opened, closed and stopped. Sensors, locks and alarms show their state. If Home Assistant is unreachable, commands expire immediately.
+
+### Messages in the car
+
+1. Grant **Messages in the car** through **Reconfigure** (it is off by default). A **Message** entity appears for each car.
+2. In the JaeDrive car app (1.5.0 B8 or later), turn on **Settings → Alerts → Messages from Home Assistant**. **Only when stationary** holds a message until the car stops.
+3. Send a text from an automation:
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.jaedrive_message
+data:
+  title: Home
+  message: "The washing machine is done"
+```
+
+Text only, up to 160 characters, at most 5 messages per minute for each car. If the car is off or offline the message is discarded after about 2 minutes.
 
 ## Troubleshooting
 
